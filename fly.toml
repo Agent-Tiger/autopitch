@@ -1,0 +1,19 @@
+# Cloud worker on Fly.io. Secrets (set with `fly secrets set`, never committed):
+#   SUPABASE_URL  SUPABASE_SERVICE_ROLE_KEY  RUN_SECRET_KEY  AUTOPITCH_CONTACT
+app = "autopitch-worker"
+primary_region = "iad"
+
+[build]
+  dockerfile = "docker/worker.Dockerfile"
+
+[[mounts]]
+  source = "autopitch_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "2gb"
+
+# No [http_service]: the worker makes outbound calls only and listens on nothing.
+[processes]
+  worker = "python worker/worker.py --runner cloud --concurrency 2"

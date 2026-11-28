@@ -1,0 +1,48 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+token.txt
+KEYS.json
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# node / next
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# engine state and outputs (live outside the repo by default, ~/.autopitch)
+runs/
+cache/
+data/
+pitches*/
+transcripts/
+docs/private/
+*.jsonl
+
+# user documents and third-party research never belong in the repo
+*.pdf
+*.xlsx
+*.xlsm
+*.pptx
+*.docx
+
+# supabase local
+supabase/.branches/
+supabase/.temp/
+
+.DS_Store
+Thumbs.db
+desktop.ini

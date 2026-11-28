@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autopitch-engine"
+version = "0.3.0"
+description = "Equity research engine: free quant screen, multi-agent research on one ticker, gated and red-teamed pitches, cross-idea ranking."
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "pypdf>=4.0",
+]
+
+[project.optional-dependencies]
+# The api backend (an Anthropic API key). The cli backend drives Claude Code instead and needs no SDK.
+api = ["anthropic>=1.0,<2"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+autopitch = "cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["harness"]
+py-modules = ["cli", "config", "mandate", "research", "deepdive", "screen", "funnel", "rank", "evaluate",
+              "prepare", "ingest_docs", "reprice", "export"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
