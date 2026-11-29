@@ -1,64 +1,87 @@
 # autopitch
 
-An equity research engine and the website that runs it.
+**An autoresearch loop for equity research.** It writes a stock pitch, checks every claim against its source, attacks its own thesis, and keeps a revision only when it is better.
 
-- **Screen** any universe of US-listed 10-K filers for free (no AI): how live the debate is, and how the evidence leans long or short.
-- **Research one ticker**: AI agents gather filings, the last eight quarters, consensus with analyst counts, positioning, alternative data, competitors and events, then propose long and short theses, build one pitch, and put it through deterministic gates, a claim-by-claim fact-check and a red team that researches against it.
-- **Rank** ideas across a universe: screen, triage, research the top N, order them head to head.
-- **Track outcomes**: every finished idea is marked to market against its scenarios and catalysts.
+**[Read the write-up](https://autopitch-one.vercel.app)** · **[Browse the pitches](https://autopitch-one.vercel.app/ideas)** · **[Run it yourself](https://autopitch-one.vercel.app/try)**
 
-It is research input, not investment advice. See [docs/methodology.md](docs/methodology.md) for what it checks and what it cannot do.
+![The autopitch home page](docs/images/home.png)
 
-## Layout
+## Why
 
-| Path | What |
+A stock pitch is an argument that the market has something wrong. Most of the work is not writing it. It is gathering evidence, checking that the numbers are true, and finding the reason you are mistaken before someone else does. This project asks how much of that work can become a process that checks itself.
+
+It borrows Andrej Karpathy's *autoresearch* pattern: let an agent change something, score the change with a test it cannot edit, and keep it only if the score improves. Here the thing being changed is an investment thesis. **The agent may rewrite the pitch. It may not rewrite the tests.**
+
+## The research process
+
+| Step | What happens |
 |---|---|
-| `engine/` | The Python research engine and its `autopitch` command line |
-| `worker/` | The site owner's job worker (visitors use `autopitch connect`) |
-| `scripts/` | Import of archived pitches into the site |
-| `web/` | Next.js website (Vercel) |
-| `supabase/migrations/` | Database schema, row-level security, job queue |
-| `docker/`, `fly.toml` | Cloud worker image (Fly.io) |
-| `docs/` | Methodology, deployment, security |
+| 1. Read | Separate agents cover filings, eight quarters of calls, consensus, positioning, alternative data, competitors and events. Every fetched page is cached, and claims may cite only that cache. |
+| 2. Argue | Agents with different instructions propose long and short theses. Already-published theses are demoted. |
+| 3. Write | One pitch: what is priced in, why that is wrong, a consensus bridge, a model, scenarios with probabilities, dated catalysts and falsifiers. |
+| 4. Gate | Ordinary code recomputes market cap, the bridge, the earnings chain and the scenarios. |
+| 5. Fact-check | A different model reopens each cited source and rules on every claim. |
+| 6. Red team | An adversary searches for contrary evidence and names the question that would end the thesis. |
+| 7. Revise | The writer answers with new evidence or concedes. Only an improvement survives. Back to step 4. |
 
-## Run it yourself, from the website
+Around this sit two more loops: a free quantitative screen that decides what deserves research (no AI), and a head-to-head ranking of finished ideas. Details: [docs/methodology.md](docs/methodology.md).
 
-Browse at https://autopitch-one.vercel.app. To run your own research on your own computer and your own Claude plan:
+![Claim-by-claim fact-check on a published pitch](docs/images/fact-check.png)
+
+## Limits
+
+- **The ranking judge is unproven.** It agreed with human placings 39% of the time across 18 pairs of competition decks, which is no better than chance.
+- **No backtest.** The screen's weights are hand-set priors.
+- **Free data only.** US companies that file 10-Ks. Consensus can rest on very few analysts.
+- **No primary research.** It lists the calls a person should make; it never makes them.
+- **Models check models.** Verify anything you would act on.
+
+Everything it produces is AI-generated research input. **It is not investment advice.**
+
+## Run it
+
+The research runs on your own computer, on your own Claude plan. You need Python 3.11+, git, and for AI runs [Claude Code](https://claude.com/claude-code) signed in. The screen needs no AI.
+
+**From the website** (queue jobs there, watch progress; results stay private until you publish them):
 
 ```bash
 pipx install "git+https://github.com/Agent-Tiger/autopitch#subdirectory=engine"
-autopitch connect --token <from the Connect page> --contact you@example.com
+autopitch connect --token <from the Run it page> --contact you@example.com
 ```
 
-Then queue a screen (free) or a research run on the site. Needs Python 3.11+, git, and for AI runs [Claude Code](https://claude.com/claude-code) signed in to your plan.
-
-## Quick start (command line only, no account)
-
-Needs Python 3.11+ and either the [Claude Code](https://claude.com/claude-code) CLI signed in to your Claude plan (`--backend cli`, the default) or an Anthropic API key (`--backend api`).
+**Command line only, no account** (install with the same `pipx` line):
 
 ```bash
-cd engine
-python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[api,dev]"
-export AUTOPITCH_CONTACT="you@example.com"           # SEC EDGAR asks every client to identify itself
+export AUTOPITCH_CONTACT="you@example.com"           # SEC EDGAR asks for this. PowerShell: $env:AUTOPITCH_CONTACT="..."
 
-autopitch screen --tickers CROX,DECK,ONON,SKX,NKE    # free quant screen
+autopitch screen --tickers CROX,DECK,ONON,SKX,NKE    # free quantitative screen
 autopitch research CROX --profile notes              # research file only, no thesis
 autopitch research CROX --profile quick              # one gated, fact-checked, red-teamed pitch
 autopitch rank --file my_universe.txt --experiments 3
 autopitch reprice --run-dir ~/.autopitch/runs/<run>  # mark finished ideas to market
-autopitch --mandate long-only research CROX          # mandates: general, long-only, bam-2026, point72-2026, or a .json file
 ```
 
-Each run writes to its own folder under `~/.autopitch/runs/`. Outputs per idea: `pitches/<T>/branches/<n>/best/` with `memo.md`, `memo_full.md`, `model.csv`, `pitch.json`, `attack.json`, `legwork.md`, `summary.json`.
+A quick pitch is roughly $10 to $15 of usage at API prices, which can take most of a Pro plan's 5-hour window. The engine pauses at the limit and resumes. `--backend api` uses an Anthropic API key instead (install the `api` extra). Output goes to `~/.autopitch/runs/`.
 
-Tests (offline, no model calls): `cd engine && pytest`.
+## Architecture
 
-## The website
+| Path | What |
+|---|---|
+| `engine/` | Python research engine and the `autopitch` command line |
+| `web/` | Next.js website on Vercel |
+| `supabase/migrations/` | Database, row-level security, job queue |
+| `worker/` | The site owner's job worker |
+| `scripts/` | Import of archived pitches |
+| `docker/`, `fly.toml` | Optional cloud worker, not deployed |
+| `docs/` | [Methodology](docs/methodology.md), [security](docs/security.md), [deployment](docs/deploy.md) |
 
-Anyone can read published ideas. A signed-in user's runs execute on that user's own computer; the site only queues them and shows progress. The owner's computer never runs a visitor's job (enforced in the database). Security model: [docs/security.md](docs/security.md). Deployment: [docs/deploy.md](docs/deploy.md).
+A visitor's computer connects with a personal token and can only see that visitor's jobs. The owner's computer never runs a visitor's job (enforced in the database). Research agents get no shell or file tools.
 
-Everything this produces is AI-generated research input. It is not investment advice.
+Development: `cd engine && pip install -e ".[api,dev]" && pytest` (offline, no model calls).
+
+## Author
+
+Built by Hamza Usman, a student at UT Austin working across finance and code. If you work in research or investing and think it is wrong somewhere, I would like to hear it: [hamzau.xyz](https://www.hamzau.xyz/) · [LinkedIn](https://linkedin.com/in/hamza~usman/) · [X](https://x.com/hamzzausman)
 
 ## License
 
