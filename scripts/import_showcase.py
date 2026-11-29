@@ -1,6 +1,6 @@
 """Publish archived pitches (from the earlier v2 program) as showcase ideas.
 
-  python scripts/import_showcase.py --archive <path to 5-autopitch-v2>              # preview, writes nothing online
+  python scripts/import_showcase.py --archive ../_archive/autopitch-v2              # preview, writes nothing online
   python scripts/import_showcase.py --archive <...> --publish                       # upload
   python scripts/import_showcase.py --archive <...> --publish --with-sources        # also source links and counts
 
@@ -153,7 +153,7 @@ def publish(rows: list[dict]) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--archive", required=True, help="the 5-autopitch-v2 folder")
+    ap.add_argument("--archive", required=True, help="the archived v2 folder")
     ap.add_argument("--tickers", default=",".join(TICKERS))
     ap.add_argument("--publish", action="store_true")
     ap.add_argument("--with-sources", action="store_true")
