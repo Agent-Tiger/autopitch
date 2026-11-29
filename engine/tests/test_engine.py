@@ -279,3 +279,14 @@ def test_reprice_outcome_math():
     o = outcome(s, today=date(2026, 11, 28), price=90.0, spy_ret=0.02)
     assert abs(o["return_since_pitch"] - 0.10) < 1e-9 and abs(o["return_vs_spy"] - 0.12) < 1e-9
     assert o["nearest_scenario"] == "base" and len(o["catalysts_passed"]) == 1 and o["days_since_pitch"] == 58
+
+
+# ------------------------------------------------------------------ writer concession (CROX live run)
+def test_concession_is_not_an_infrastructure_error():
+    from harness.llm import is_concession
+    assert is_concession("CONCEDE: reward/risk is 0.36")
+    assert is_concession("I did not submit.\n\nMOVE: Concede the kill shot with new evidence")
+    assert is_concession("**CONCEDE:** the margin squeeze is not there")
+    assert not is_concession("MOVE: add a dataset")
+    assert not is_concession("The bears concede nothing here")
+    assert not is_concession("")

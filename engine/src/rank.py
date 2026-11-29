@@ -170,6 +170,8 @@ def idea_ineligible(idea: dict) -> str | None:
     """Why an accepted idea cannot be entered, or None. A lookup outage is not
     a disqualification."""
     p = idea["pitch"]
+    if (config.PITCHES_DIR / idea["ticker"] / "branches" / str(idea["branch"]) / "concession.md").exists():
+        return "withdrawn: the writer conceded this thesis in a later revision"
     hm = int(p.get("horizon_months") or 0)
     if not (config.MANDATE.horizon_min <= hm <= config.MANDATE.horizon_max):
         return f"horizon {hm} months; mandate {config.MANDATE.name} allows {config.MANDATE.horizon_min}-{config.MANDATE.horizon_max}"

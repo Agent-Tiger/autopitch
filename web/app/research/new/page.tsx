@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { currentUser } from "@/lib/supabase";
+import { CLOUD_WORKER, OWNER_ONLY } from "@/lib/options";
 import ResearchForm from "./form";
 
 export default async function NewResearch({ searchParams }: { searchParams: Promise<{ ticker?: string }> }) {
@@ -13,7 +14,7 @@ export default async function NewResearch({ searchParams }: { searchParams: Prom
         counts, positioning, alternative data, competitors and recent events; then (except for a research file) propose
         long and short theses, build the strongest, and put it through gates, a fact-check and a red team.
       </p>
-      {user ? <ResearchForm isOwner={Boolean(user.profile.is_owner)} defaultTicker={(ticker || "").toUpperCase().slice(0, 10)} /> : (
+      {user && !CLOUD_WORKER && !user.profile.is_owner ? <p className="panel p-4">{OWNER_ONLY}</p> : user ? <ResearchForm isOwner={Boolean(user.profile.is_owner)} defaultTicker={(ticker || "").toUpperCase().slice(0, 10)} /> : (
         <p className="panel p-4"><Link href="/login?next=/research/new">Sign in</Link> to start a run.</p>
       )}
     </div>

@@ -26,7 +26,7 @@ import deepdive
 from harness import sources as S
 from harness.judge import verify, red_team, pairwise, absolute, tournament, total, reusable_verdicts
 from harness.cli_backend import make_llm
-from harness.llm import CostMeter
+from harness.llm import CostMeter, is_concession
 from harness.schema import hard_gates, gates_passed, all_claims, render_memo, render_deck_outline, SKIP_PREVERIFY
 from harness.tools import build_tools
 from harness.workspace import Workspace, Branch
@@ -543,7 +543,8 @@ def _state(branch: Branch) -> dict:
     # run on GTLB delivered exactly one real iteration.
     return {"best_it": st.get("best_it"), "it": st.get("it", 0), "real": st.get("real", st.get("it", 0)),
             "discards": st.get("discards", 0), "infra_errors": st.get("infra_errors", 0),
-            "pre_accept_fails": st.get("pre_accept_fails", 0), "extra_granted": st.get("extra_granted", False)}
+            "pre_accept_fails": st.get("pre_accept_fails", 0), "extra_granted": st.get("extra_granted", False),
+            "conceded": st.get("conceded", False)}
 
 
 def _save_state(branch: Branch, st: dict) -> None:
@@ -629,6 +630,9 @@ def _iteration_prompt(ws: Workspace, branch: Branch, thesis: dict, st: dict, las
     parts.append("Now pick ONE move from program.md section 7 that addresses the biggest weakness named above, execute "
                  "it with real evidence, then write_model (if the model changed) and write_pitch. State the move in "
                  "your final text before calling write_pitch, as: MOVE: <one line>.")
+    parts.append("If your honest conclusion is that this trade does not work, so that submitting would mean "
+                 "tuning the odds to pass a gate, do not call write_pitch. Start your final text with CONCEDE: and "
+                 "give the reason, the numbers you now believe, and the evidence.")
     return "\n\n".join(parts)
 
 
@@ -761,6 +765,9 @@ def phase_loop(ws: Workspace, llm, cik: int, thesis: dict, branch: Branch, iters
     last = (branch.dir / "eval" / "last_summary.json")
     last_summary = json.loads(last.read_text(encoding="utf-8")) if last.exists() else None
     while True:
+        if st.get("conceded"):
+            ws.log(f"[loop {branch.name}] writer conceded this thesis; branch closed")
+            break
         if st["real"] >= iters + (1 if st.get("extra_granted") else 0):
             # One extra revision when the accepted version still carries a
             # severe red-team attack: the red team is the strongest stage, and
@@ -822,6 +829,16 @@ def phase_loop(ws: Workspace, llm, cik: int, thesis: dict, branch: Branch, iters
             if line.strip().upper().startswith("MOVE:"):
                 move = line.split(":", 1)[1].strip()[:140]
         submitted = next((p["pitch"] for p in reversed(run.payloads) if isinstance(p, dict) and "pitch" in p), None)
+        if submitted is None and is_concession(run.final_text):
+            if st["best_it"] is not None:
+                branch.restore(st["best_it"])
+            st["it"] = it; st["real"] += 1; st["infra_errors"] = 0; st["conceded"] = True; _save_state(branch, st)
+            (branch.dir / "concession.md").write_text(run.final_text, encoding="utf-8")
+            branch.log_result(iter=it, status="conceded", move=move, note="writer declined to submit",
+                              cost_usd_cum=round(llm.meter.usd, 2))
+            ws.log(f"[loop {branch.name}] iteration {it}: CONCEDED - the writer will not stand behind this trade "
+                   f"(see {branch.dir / 'concession.md'})")
+            continue
         if submitted is None:
             ws.log(f"[loop {branch.name}] no write_pitch this iteration ({run.stop_reason}); counts as a discard")
             if st["best_it"] is not None:
@@ -953,6 +970,15 @@ def write_outputs(ws: Workspace, b: Branch, best_it: int, out) -> None:
         "gates": (last.get("gates") if last.get("iteration") == best_it else None),
         "mandate": config.MANDATE.name,
     }
+    conc = b.dir / "concession.md"
+    summary["conceded"] = conc.exists()
+    if conc.exists():
+        note = ("> **WITHDRAWN BY ITS OWN WRITER. Do not act on this memo.** A later revision concluded the trade "
+                "does not work. The reasons follow, then the superseded memo.\n\n"
+                + conc.read_text(encoding="utf-8") + "\n\n---\n\n")
+        for name in ("memo.md", "memo_full.md"):
+            (out / name).write_text(note + (out / name).read_text(encoding="utf-8"), encoding="utf-8")
+        summary["thesis_title"] = "[Withdrawn] " + str(summary.get("thesis_title") or "")
     (out / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
 
 

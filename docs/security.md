@@ -2,6 +2,8 @@
 
 ## Who can run what
 
+**Current deployment: no cloud worker.** Only the owner can start runs. The visitor and cloud-worker rows below apply only if a cloud worker is deployed and `NEXT_PUBLIC_CLOUD_WORKER=1` is set.
+
 | Actor | Can | Cannot |
 |---|---|---|
 | Anonymous visitor | Read published ideas and their outcome history | Start runs, see private ideas or any run |

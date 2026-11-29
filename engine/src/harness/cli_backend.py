@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import config
-from harness.llm import AgentRun, CostMeter, Tool
+from harness.llm import AgentRun, CostMeter, Tool, is_concession
 
 # Match the shapes a plan/rate limit actually arrives in. The first version of
 # this required "resets at", and the real message says "resets 4:20am" - so the
@@ -621,7 +621,7 @@ class ClaudeCLI:
         denials = data.get("permission_denials") or []
         if denials:
             self.log(f"[cli] {len(denials)} permission denials: {str(denials)[:200]}")
-        if mcp and require_payload and not run.payloads:
+        if mcp and require_payload and not run.payloads and not (mode == "loop" and is_concession(run.final_text)):
             # A dead MCP server looks exactly like a successful run that did
             # nothing: turns burn, no tool is ever called, stop_reason is
             # end_turn. Never let that pass silently — an empty base task

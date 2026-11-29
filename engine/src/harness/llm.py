@@ -73,6 +73,17 @@ class AgentRun:
     output_tokens: int = 0
 
 
+def is_concession(text: str | None) -> bool:
+    """True when the writer deliberately declined to submit: a line starting
+    CONCEDE, or a MOVE line that says it concedes. This is a research result
+    ("no trade"), not a broken tool server."""
+    for line in (text or "").splitlines():
+        s = line.strip().strip("*#> ").upper()
+        if s.startswith("CONCEDE") or (s.startswith("MOVE:") and "CONCEDE" in s):
+            return True
+    return False
+
+
 # ---------------------------------------------------------------------------
 # Cost meter
 # ---------------------------------------------------------------------------

@@ -44,9 +44,6 @@ Tests (offline, no model calls): `cd engine && pytest`.
 
 ## The website
 
-Anyone can read published ideas. Signed-in users can start runs:
+Anyone can read published ideas. **Only the owner starts runs**, and they run on the owner's computer: start the local worker (`python worker/worker.py --runner local`) and queue jobs from the site. The database hands that worker only the owner's jobs. The worker also marks published ideas to market.
 
-- **Free screens** run on the cloud worker.
-- **AI research** runs either on the owner's computer (the local worker, on the owner's Claude subscription; the database only hands it the owner's jobs) or in the cloud with the visitor's own Anthropic API key, which is encrypted, used for that one job under a hard spend cap, and deleted when the job ends.
-
-Deployment: [docs/deploy.md](docs/deploy.md). Security model: [docs/security.md](docs/security.md).
+A cloud worker (so visitors can run screens, or research with their own API key) is optional and **not deployed**. See [docs/deploy.md](docs/deploy.md). Security model: [docs/security.md](docs/security.md).

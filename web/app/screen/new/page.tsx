@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { currentUser } from "@/lib/supabase";
+import { CLOUD_WORKER, OWNER_ONLY } from "@/lib/options";
 import ScreenForm from "./form";
 
 export default async function NewScreen() {
@@ -14,7 +15,7 @@ export default async function NewScreen() {
         <b> Rank</b> then runs a cheap AI triage and tournament over the screen, researches the top N names, and orders the
         finished ideas head to head.
       </p>
-      {user ? <ScreenForm isOwner={Boolean(user.profile.is_owner)} /> : (
+      {user && !CLOUD_WORKER && !user.profile.is_owner ? <p className="panel p-4">{OWNER_ONLY}</p> : user ? <ScreenForm isOwner={Boolean(user.profile.is_owner)} /> : (
         <p className="panel p-4"><Link href="/login?next=/screen/new">Sign in</Link> to start a run.</p>
       )}
     </div>

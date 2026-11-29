@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { CLOUD_WORKER } from "@/lib/options";
 
 /** Where the job runs. The owner may use their own computer (Claude subscription);
  * everyone else brings an Anthropic API key, used for this one job and then deleted. */
 export default function RunnerFields({ isOwner, defaultBudget, freeNote }: { isOwner: boolean; defaultBudget: number; freeNote?: string }) {
   const [runner, setRunner] = useState(isOwner ? "local" : "cloud");
+  if (!CLOUD_WORKER) return <p className="text-xs muted">Runs on your computer. The local worker must be running.</p>;
   return (
     <fieldset className="space-y-3 rounded-md border p-3" style={{ borderColor: "var(--line)" }}>
       <legend className="px-1 text-sm font-semibold">Where it runs</legend>

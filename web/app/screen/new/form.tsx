@@ -50,6 +50,7 @@ export default function ScreenForm({ isOwner }: { isOwner: boolean }) {
           <RunnerFields isOwner={isOwner} defaultBudget={Math.min(400, PROFILES.quick.defaultBudget * experiments + 10)} />
         </>
       )}
+      {mode === "screen" && <p className="text-xs muted">The screen runs on your computer when the local worker is on.</p>}
       {state?.error && <p className="down">{state.error}</p>}
       <button className="btn btn-primary" disabled={pending}>{pending ? "Queuing…" : mode === "rank" ? "Start ranking" : "Run free screen"}</button>
     </form>

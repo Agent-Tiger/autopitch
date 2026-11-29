@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { currentUser, supabaseAdmin, supabaseServer } from "./supabase";
 import { encryptSecret } from "./crypto";
-import { LIMITS, MANDATES, PROFILES, SECTORS, TICKER_RE, type MandateKey, type ProfileKey } from "./options";
+import { CLOUD_WORKER, OWNER_ONLY, LIMITS, MANDATES, PROFILES, SECTORS, TICKER_RE, type MandateKey, type ProfileKey } from "./options";
 
 type Result = { error?: string };
 
@@ -37,6 +37,11 @@ async function underDailyLimit(userId: string, kind: "research" | "screen" | "ra
 
 /** Decide where a job runs and with what credentials. Strangers never get the owner's local worker. */
 async function placement(isOwner: boolean, form: FormData, needsModel: boolean) {
+  if (!CLOUD_WORKER) {
+    // No cloud worker is deployed: only the owner can start runs, and they run on the owner's computer.
+    if (!isOwner) return { error: OWNER_ONLY };
+    return { runner: "local" as const, backend: needsModel ? ("cli" as const) : ("none" as const), key: null };
+  }
   const runner = String(form.get("runner") || (isOwner ? "local" : "cloud"));
   if (!needsModel) return { runner: "cloud" as const, backend: "none" as const, key: null };
   if (runner === "local") {

@@ -319,7 +319,8 @@ class Job:
             p = idea["pitch"]
             rows.append({
                 "run_id": self.id, "user_id": self.run["user_id"], "idea_key": idea["id"], "ticker": idea["ticker"],
-                "company": p.get("company"), "direction": p.get("direction"), "title": p.get("thesis_title"),
+                "company": p.get("company"), "direction": p.get("direction"),
+                "title": s.get("thesis_title") or p.get("thesis_title"),
                 "thesis": p.get("thesis_sentence"), "as_of": (p.get("as_of") or "")[:10] or None,
                 "price": p.get("price"), "target_price": p.get("target_price"),
                 "horizon_months": p.get("horizon_months"), "returns": s.get("returns"),
@@ -376,11 +377,11 @@ def main() -> None:
     while not stop.is_set():
         active = [t for t in active if t.is_alive()]
         try:
-            if a.runner == "cloud":
-                db.rpc("requeue_stale", {})
-                if time.time() - last_reprice > REPRICE_EVERY_S:
-                    last_reprice = time.time()
-                    threading.Thread(target=reprice_published, args=(db,), daemon=True).start()
+            # Housekeeping runs on either worker: with no cloud worker, the owner's computer does it.
+            db.rpc("requeue_stale", {})
+            if time.time() - last_reprice > REPRICE_EVERY_S:
+                last_reprice = time.time()
+                threading.Thread(target=reprice_published, args=(db,), daemon=True).start()
             if len(active) < a.concurrency:
                 got = db.rpc("claim_job", {"p_runner": a.runner, "p_worker": worker_id}) or []
                 if got:
