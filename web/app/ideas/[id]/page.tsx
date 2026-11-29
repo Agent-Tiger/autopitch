@@ -1,182 +1,154 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import type { Metadata } from "next";
 import { currentUser, supabaseServer } from "@/lib/supabase";
-import { setPublished } from "@/lib/actions";
-import { parseCsv, pct, usd } from "@/lib/format";
+import { setHidden, setPublished } from "@/lib/actions";
+import { pct, usd } from "@/lib/format";
+import { A, L, N, O, S, type Obj } from "@/lib/safe";
+import Tabs from "@/components/tabs";
+import { Side, Stat } from "@/components/ui";
+import { Catalysts, FactCheck, Legwork, Model, RedTeam, Scenarios, Sources, Thesis, Variant } from "./sections";
 
 export const dynamic = "force-dynamic";
 
-type Scen = { price: number; probability: number };
+const getIdea = cache(async (id: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("ideas").select("*").eq("id", id).maybeSingle();
+  return data;
+});
 
-function ScenarioBar({ price, scenarios, direction }: { price: number; scenarios: Record<string, Scen>; direction: string }) {
-  const keys = ["bear", "base", "bull"].filter((k) => scenarios?.[k]);
-  const prices = keys.map((k) => scenarios[k].price).concat(price);
-  const lo = Math.min(...prices) * 0.97, hi = Math.max(...prices) * 1.03;
-  const x = (p: number) => `${((p - lo) / (hi - lo)) * 100}%`;
-  const ret = (p: number) => (direction === "long" ? p / price - 1 : 1 - p / price);
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const idea = await getIdea((await params).id);
+  if (!idea) return { title: "Idea not found" };
+  return { title: `${idea.ticker} ${idea.direction}`, description: S(idea.title).slice(0, 200) };
+}
+
+function Trail({ idea, extras, snaps }: { idea: Obj; extras: Obj; snaps: Obj[] }) {
+  const stats = O(extras.stats), cost = O(extras.cost), kinds = Object.entries(O(stats.source_kinds));
+  const gates = Object.entries(O(idea.gates)).map(([k, g]) => ({ k, ...O(g) }) as Obj);
+  const notes = L(stats.note_titles).map(S).filter(Boolean);
+  const spend = N(cost.usd);
+  const tiles = [
+    ["Sources read", N(stats.sources_read)], ["Sources cited", A(idea.sources).length || null],
+    ["Research notes", N(stats.research_notes)], ["Gates passed", gates.length ? `${gates.filter((g) => g.pass).length}/${gates.length}` : null],
+    ["Compute, API-equivalent", spend ? `$${spend.toFixed(0)}` : null],
+  ].filter(([, v]) => v !== null);
   return (
-    <div className="relative mt-6 h-16" aria-label="Scenario prices">
-      <div className="absolute left-0 right-0 top-6 h-px" style={{ background: "var(--line)" }} />
-      <div className="absolute top-2 h-9 w-0.5" style={{ left: x(price), background: "var(--ink)" }} title="price" />
-      <div className="absolute top-12 -translate-x-1/2 text-xs num" style={{ left: x(price) }}>now {usd(price)}</div>
-      {keys.map((k) => {
-        const s = scenarios[k];
-        const good = ret(s.price) >= 0;
-        return (
-          <div key={k} className="absolute -translate-x-1/2 text-center" style={{ left: x(s.price), top: 0 }}>
-            <div className="text-xs font-semibold">{k} · {(s.probability * 100).toFixed(0)}%</div>
-            <div className="mx-auto mt-0.5 h-3 w-3 rounded-full" style={{ background: good ? "var(--up)" : "var(--down)" }} />
-            <div className="text-xs num">{usd(s.price)} ({pct(ret(s.price))})</div>
-          </div>
-        );
-      })}
-    </div>
+    <>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">{tiles.map(([k, v]) => <Stat key={String(k)} label={String(k)} value={String(v)} />)}</div>
+      {notes.length > 0 && (
+        <section className="panel p-5">
+          <h2 className="h3">Research notes written along the way</h2>
+          <div className="mt-3 flex flex-wrap gap-2">{notes.map((n) => <span key={n} className="chip">{n.replaceAll("_", " ")}</span>)}</div>
+        </section>
+      )}
+      {kinds.length > 0 && (
+        <section className="panel p-5">
+          <h2 className="h3">Where the reading came from</h2>
+          <div className="mt-3 flex flex-wrap gap-2">{kinds.sort((a, b) => Number(b[1]) - Number(a[1])).map(([k, n]) => <span key={k} className="chip">{k} · {S(n)}</span>)}</div>
+        </section>
+      )}
+      {gates.length > 0 && (
+        <section className="panel p-5">
+          <h2 className="h3">Deterministic gates: code, not a model</h2>
+          <ul className="mt-3 space-y-2 text-sm">{gates.map((g) => (
+            <li key={S(g.k)} className="flex gap-3">
+              <span className={g.pass ? "up" : "down"}>{g.pass ? "✓" : "✗"}</span>
+              <div className="min-w-0"><div className="num text-[13px]">{S(g.k).replaceAll("_", " ")}</div><div className="break-words text-xs faint">{S(g.why)}</div></div>
+            </li>
+          ))}</ul>
+        </section>
+      )}
+      <section className="panel p-5">
+        <h2 className="h3">Outcome tracking</h2>
+        {snaps.length ? (
+          <div className="scroll-x"><table className="tbl num mt-2 text-xs">
+            <thead><tr><th>Date</th><th className="r">Price</th><th className="r">Since pitch</th><th className="r">vs SPY</th><th>Nearest scenario</th></tr></thead>
+            <tbody>{snaps.map((s, i) => (
+              <tr key={i}><td>{S(s.at).slice(0, 10)}</td><td className="r">{usd(N(s.price))}</td>
+                <td className={`r ${(N(s.return_since_pitch) ?? 0) >= 0 ? "up" : "down"}`}>{pct(N(s.return_since_pitch), 1)}</td>
+                <td className="r">{pct(N(s.return_vs_spy), 1)}</td><td>{S(s.nearest_scenario)}</td></tr>
+            ))}</tbody>
+          </table></div>
+        ) : <p className="mt-2 text-sm muted">Not repriced yet.</p>}
+      </section>
+    </>
   );
 }
 
 export default async function IdeaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sb = await supabaseServer();
-  const { data: idea } = await sb.from("ideas").select("*").eq("id", id).single();
+  const idea = await getIdea(id);
   if (!idea) notFound();
+  const sb = await supabaseServer();
   const user = await currentUser();
   const mine = user?.id === idea.user_id;
-  const { data: snaps } = await sb.from("price_snapshots").select("at, price, return_since_pitch, return_vs_spy, nearest_scenario")
+  const owner = Boolean(user?.profile.is_owner);
+  const { data: snapRows } = await sb.from("price_snapshots").select("at, price, return_since_pitch, return_vs_spy, nearest_scenario")
     .eq("idea_id", id).order("at", { ascending: false }).limit(30);
-  const p = idea.pitch || {};
-  const r = idea.returns || {};
-  const rt = idea.red_team || {};
-  const v = idea.verify || {};
-  const model = parseCsv(idea.model_csv);
-  const gates = idea.gates ? Object.entries(idea.gates as Record<string, { pass: boolean; why: string }>) : [];
-  const attackFull = p && idea.red_team;
+  // Newest first; one row per day.
+  const snaps = A(snapRows).filter((s, i, all) => all.findIndex((x) => S(x.at).slice(0, 10) === S(s.at).slice(0, 10)) === i);
+  const pitch = O(idea.pitch), extras = O(idea.extras), r = O(idea.returns), sources = A(idea.sources);
+  const price = N(idea.price) ?? 0;
+  const note = S(extras.archive_note);
+  const since = N(snaps[0]?.return_since_pitch);
+
+  const tabs = [
+    { id: "thesis", label: "Thesis", content: <Thesis pitch={pitch} memo={S(idea.memo_md)} /> },
+    { id: "variant", label: "Vs consensus", content: <Variant pitch={pitch} /> },
+    { id: "scenarios", label: "Scenarios", content: <Scenarios pitch={pitch} scenarios={O(idea.scenarios)} price={price} direction={idea.direction} /> },
+    { id: "model", label: "Model", content: <Model csv={S(idea.model_csv)} pitch={pitch} /> },
+    { id: "catalysts", label: "Catalysts", content: <Catalysts pitch={pitch} catalysts={idea.catalysts} /> },
+    { id: "red-team", label: "Red team", content: <RedTeam summary={O(idea.red_team)} attack={O(extras.attack)} pitch={pitch} /> },
+    { id: "fact-check", label: "Fact-check", content: <FactCheck verify={O(idea.verify)} claims={A(extras.fact_check)} pitch={pitch} sources={sources} /> },
+    { id: "sources", label: "Sources", content: <Sources sources={sources} /> },
+    { id: "legwork", label: "Legwork", content: <Legwork pitch={pitch} legwork={S(idea.legwork_md)} /> },
+    { id: "trail", label: "Research trail", content: <Trail idea={idea} extras={extras} snaps={snaps} /> },
+  ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
-            <span className="num text-lg font-bold">{idea.ticker}</span>
-            <span className={`chip chip-${idea.direction}`}>{idea.direction}</span>
-            <span className="chip">{idea.horizon_months}m</span>
-            <span className="chip">mandate: {idea.mandate || "general"}</span>
-            {!idea.published && <span className="chip warn">private</span>}
-          </div>
-          <h1 className="mt-1 text-xl font-bold">{idea.title}</h1>
-          <p className="mt-1">{idea.thesis}</p>
-          <p className="mt-1 text-xs muted">{idea.company} · pitch price {usd(idea.price)} on {idea.as_of}</p>
+    <div className="space-y-6">
+      <Link href="/ideas" className="text-sm faint">← All ideas</Link>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="num text-2xl font-bold">{idea.ticker}</span>
+          <Side direction={idea.direction} />
+          {N(idea.horizon_months) !== null && <span className="chip">{idea.horizon_months} months</span>}
+          {idea.collection && <span className="chip">{idea.collection === "showcase" ? "Showcase" : "Community · not reviewed"}</span>}
+          {!idea.published && <span className="chip chip-warn">private</span>}
+          {idea.hidden_by_owner && <span className="chip chip-warn">hidden by the site owner</span>}
+          <span className="ml-auto flex gap-2">
+            {mine && (
+              <form action={setPublished.bind(null, id, !idea.published)}>
+                <button className={`btn btn-sm ${idea.published ? "" : "btn-primary"}`}>{idea.published ? "Unpublish" : "Publish"}</button>
+              </form>
+            )}
+            {owner && (
+              <form action={setHidden.bind(null, id, !idea.hidden_by_owner)}>
+                <button className="btn btn-sm">{idea.hidden_by_owner ? "Unhide" : "Hide from site"}</button>
+              </form>
+            )}
+          </span>
         </div>
-        {mine && (
-          <form action={setPublished.bind(null, id, !idea.published)}>
-            <button className={`btn ${idea.published ? "" : "btn-primary"}`}>{idea.published ? "Unpublish" : "Publish"}</button>
-          </form>
-        )}
+        <h1 className="max-w-4xl text-[clamp(21px,2.6vw,30px)] font-semibold leading-snug tracking-tight">{idea.title}</h1>
+        {S(idea.thesis) && <p className="max-w-4xl muted">{idea.thesis}</p>}
+        <p className="text-xs faint">{idea.company} · priced at {usd(price)} on {idea.as_of} · AI-generated, not investment advice</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
-        {[
-          ["Target", `${usd(idea.target_price)}`, pct(r.base_return)],
-          ["Prob-weighted, net of carry", pct(r.pw_net, 1), `gross ${pct(r.pw_gross, 1)}, carry ${pct(r.carry, 1)}`],
-          ["Reward / risk", r.reward_risk != null ? Number(r.reward_risk).toFixed(2) : "–", `bear loss ${pct(-r.downside)}`],
-          ["Since pitch", pct(snaps?.[0]?.return_since_pitch, 1), snaps?.[0] ? `vs SPY ${pct(snaps[0].return_vs_spy, 1)} · nearest: ${snaps[0].nearest_scenario}` : "not repriced yet"],
-        ].map(([k, a, b]) => (
-          <div key={k} className="panel p-3">
-            <div className="text-xs muted">{k}</div>
-            <div className="num text-lg font-semibold">{a}</div>
-            <div className="text-xs muted">{b}</div>
-          </div>
-        ))}
+      {note && <div className="panel p-4 text-sm" style={{ borderColor: "color-mix(in srgb, var(--warn) 45%, transparent)" }}><span className="warn font-semibold">Read this first. </span><span className="muted">{note}</span></div>}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Target price" value={usd(N(idea.target_price))} sub={`base case ${pct(N(r.base_return))}`} />
+        <Stat label="Probability-weighted, net of carry" value={pct(N(r.pw_net), 1)} sub={`gross ${pct(N(r.pw_gross), 1)} · carry ${pct(N(r.carry), 1)}`} />
+        <Stat label="Reward / risk" value={N(r.reward_risk)?.toFixed(2) ?? "–"} sub={N(r.downside) !== null ? `adverse case ${pct(-(N(r.downside) as number))}` : undefined} />
+        <Stat label="Since pitch" value={pct(since, 1)} tone={since === null ? undefined : since >= 0 ? "up" : "down"}
+          sub={snaps[0] ? `as of ${S(snaps[0].at).slice(0, 10)} · vs SPY ${pct(N(snaps[0].return_vs_spy), 1)}` : "not repriced yet"} />
       </div>
 
-      <section className="panel p-4">
-        <h2 className="font-semibold">Scenarios</h2>
-        <ScenarioBar price={Number(idea.price)} scenarios={idea.scenarios || {}} direction={idea.direction} />
-      </section>
+      <Tabs tabs={tabs} />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className="panel p-4">
-          <h2 className="font-semibold">Red team</h2>
-          <p className="mt-1"><span className="num font-semibold">{rt.severity ?? "–"}/10</span> <span className="muted">severity</span> · {rt.one_line}</p>
-          {rt.kill_shot && <p className="mt-2"><span className="font-semibold">Kill shot:</span> {rt.kill_shot}</p>}
-          {!attackFull && <p className="muted">No attack recorded.</p>}
-        </section>
-        <section className="panel p-4">
-          <h2 className="font-semibold">Fact-check</h2>
-          <p className="mt-1 num">{v.n_supported ?? "–"} supported · {v.n_partial ?? "–"} partial · {v.n_struck ?? "–"} struck of {v.n_claims ?? "–"} claims</p>
-          <p className="mt-1 text-xs muted">Every claim cites a cached source; a separate model re-opened each source and checked the quote and number.</p>
-        </section>
-      </div>
-
-      <section className="panel p-4">
-        <h2 className="font-semibold">Catalysts</h2>
-        <table className="tbl mt-2"><tbody>
-          {(idea.catalysts || []).map((c: { date: string; event: string; hard: boolean; tests?: string }, i: number) => (
-            <tr key={i}><td className="num whitespace-nowrap">{c.date}</td><td>{c.event} {c.hard ? "" : <span className="chip">soft</span>}
-              {c.tests && <div className="text-xs muted">tests: {c.tests}</div>}</td></tr>
-          ))}
-        </tbody></table>
-      </section>
-
-      <section className="panel p-5 prose-memo">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{idea.memo_md || ""}</ReactMarkdown>
-      </section>
-
-      {model.length > 1 && (
-        <section className="panel overflow-x-auto p-4">
-          <h2 className="font-semibold">Model</h2>
-          <table className="tbl mt-2 num text-xs">
-            <thead><tr>{model[0].map((h, i) => <th key={i} className={i ? "r" : ""}>{h}</th>)}</tr></thead>
-            <tbody>{model.slice(1).map((row, i) => (
-              <tr key={i}>{row.map((c, j) => <td key={j} className={j && j < row.length - 1 ? "r" : ""}>{c}</td>)}</tr>
-            ))}</tbody>
-          </table>
-        </section>
-      )}
-
-      {gates.length > 0 && (
-        <section className="panel p-4">
-          <h2 className="font-semibold">Gates passed</h2>
-          <ul className="mt-2 grid gap-1 text-xs md:grid-cols-2">
-            {gates.map(([k, g]) => (
-              <li key={k} title={g.why}><span className={g.pass ? "up" : "down"}>{g.pass ? "✓" : "✗"}</span> {k}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {idea.legwork_md && (
-        <section className="panel p-4 prose-memo">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{idea.legwork_md}</ReactMarkdown>
-        </section>
-      )}
-
-      <section className="panel p-4">
-        <h2 className="font-semibold">Sources cited</h2>
-        <ul className="mt-2 space-y-1 text-xs">
-          {(idea.sources || []).map((s: { id: string; url?: string; title?: string; kind?: string }) => (
-            <li key={s.id}><span className="num muted">{s.id}</span> <span className="chip">{s.kind}</span>{" "}
-              {s.url && s.url.startsWith("http") ? <a href={s.url} target="_blank" rel="noreferrer noopener">{s.title || s.url}</a> : (s.title || "")}</li>
-          ))}
-        </ul>
-      </section>
-
-      {snaps && snaps.length > 0 && (
-        <section className="panel p-4">
-          <h2 className="font-semibold">Outcome tracking</h2>
-          <table className="tbl mt-2 num text-xs">
-            <thead><tr><th>Date</th><th className="r">Price</th><th className="r">Since pitch</th><th className="r">vs SPY</th><th>Nearest scenario</th></tr></thead>
-            <tbody>{snaps.map((s, i) => (
-              <tr key={i}><td>{s.at.slice(0, 10)}</td><td className="r">{usd(s.price)}</td>
-                <td className={`r ${Number(s.return_since_pitch) >= 0 ? "up" : "down"}`}>{pct(s.return_since_pitch, 1)}</td>
-                <td className="r">{pct(s.return_vs_spy, 1)}</td><td>{s.nearest_scenario}</td></tr>
-            ))}</tbody>
-          </table>
-        </section>
-      )}
-
-      <p className="text-xs muted"><Link href={`/runs/${idea.run_id}`}>Run that produced this idea</Link> (visible to its owner).</p>
+      {mine && !note && <p className="text-xs faint"><Link href={`/runs/${idea.run_id}`}>Open the run that produced this idea</Link></p>}
     </div>
   );
 }

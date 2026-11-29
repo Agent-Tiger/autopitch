@@ -1,83 +1,143 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase";
-import { pct, usd } from "@/lib/format";
+import { listIdeas, publicStats } from "@/lib/ideas";
+import { IdeaCard } from "@/components/ui";
+import LoopDiagram from "@/components/loop-diagram";
+import { AUTHOR, AUTHOR_BLURB, LINKEDIN_URL, REPO_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-type Row = {
-  id: string; ticker: string; company: string | null; direction: string; title: string | null; as_of: string | null;
-  price: number; target_price: number; returns: { pw_net?: number; reward_risk?: number } | null;
-  red_team: { severity?: number } | null; verify: { n_claims?: number; n_supported?: number; n_struck?: number } | null;
-  created_at: string;
-};
+const AUDIENCE = [
+  ["Hedge funds", "A first-pass idea engine with an audit trail. Screen a universe free, then get a debate map, a variant view against consensus, and the questions only a human can answer."],
+  ["Equity research analysts", "Hand off the grind: eight quarters of calls, KPI trees, consensus with analyst counts, a model that recomputes, and a red team before your PM provides one."],
+  ["Students", "See what a researched pitch looks like from the inside, including what got struck and why. Learn the craft from the trail. Check your competition's AI rules first."],
+  ["Retail investors", "Read both sides before you act. Every pitch shows the bear case, the odds it assigns, and what would prove it wrong."],
+] as const;
+
+const ROADMAP = [
+  ["Shipped", "Run it on your own computer with your own Claude, with live progress on the site."],
+  ["Shipped", "Gates that recompute market cap, bridge, model and scenarios after an audit of real output found errors."],
+  ["Shipped", "Outcome tracking: published ideas are marked to market against their scenarios."],
+  ["Next", "A better judge. It matched human placings only 39% of the time on 18 competition decks."],
+  ["Next", "Backtest the screen weights against forward returns."],
+  ["Next", "Primary-research kits: who to call, what to ask, and how to feed answers back in."],
+] as const;
 
 export default async function Home() {
-  const sb = await supabaseServer();
-  const { data: ideas } = await sb.from("ideas")
-    .select("id, ticker, company, direction, title, as_of, price, target_price, returns, red_team, verify, created_at")
-    .eq("published", true).eq("hidden_by_owner", false).order("created_at", { ascending: false }).limit(100);
-  const ids = (ideas ?? []).map((i) => i.id);
-  const { data: snaps } = ids.length
-    ? await sb.from("price_snapshots").select("idea_id, at, return_since_pitch").in("idea_id", ids).order("at", { ascending: false })
-    : { data: [] as { idea_id: string; at: string; return_since_pitch: number | null }[] };
-  const latest = new Map<string, number | null>();
-  for (const s of snaps ?? []) if (!latest.has(s.idea_id)) latest.set(s.idea_id, s.return_since_pitch);
-
+  const [ideas, stats] = await Promise.all([listIdeas({ limit: 6 }), publicStats()]);
+  const tiles = [
+    [stats.ideas, "published pitches"],
+    [stats.claims, "claims fact-checked"],
+    [stats.read || stats.cited, stats.read ? "sources read" : "sources cited"],
+  ].filter(([n]) => Number(n) > 0);
   return (
-    <div className="space-y-6">
-      <section className="panel p-5">
-        <h1 className="text-xl font-bold">Equity research you can check</h1>
-        <p className="mt-2 max-w-3xl muted">
-          A free quantitative screen over any universe of US-listed stocks, then AI research agents that read the filings,
-          the last eight quarters, consensus, positioning and alternative data, propose long and short theses, build one,
-          and put it through deterministic gates, a claim-by-claim fact-check against cached sources, and a red team
-          that researches against it. Every idea published here is marked to market afterwards.
+    <div className="space-y-24">
+      <section className="hero pb-2 pt-8 text-center md:pt-16">
+        <div className="rise chip chip-accent">Karpathy&apos;s autoresearch loop, applied to equity research</div>
+        <h1 className="rise mx-auto mt-5 max-w-3xl text-[clamp(36px,6.4vw,66px)] font-semibold leading-[1.05] tracking-[-0.035em]" style={{ ["--i" as string]: 1 }}>
+          Stock pitches that have to <span className="grad">survive their own attack</span>
+        </h1>
+        <p className="rise mx-auto mt-5 max-w-2xl text-lg muted" style={{ ["--i" as string]: 2 }}>
+          autopitch is an autonomous research analyst. It reads the filings, takes a position against consensus,
+          fact-checks every claim, hires a red team against itself, and keeps a revision only when it is better.
         </p>
-        <div className="mt-4 flex gap-3">
-          <Link className="btn btn-primary" href="/research/new">Research a ticker</Link>
-          <Link className="btn" href="/screen/new">Screen a universe (free)</Link>
-          <Link className="btn" href="/methodology">How it works, and its limits</Link>
+        <div className="rise mt-8 flex flex-wrap justify-center gap-3" style={{ ["--i" as string]: 3 }}>
+          <Link className="btn btn-primary btn-lg" href="/ideas">Read the research</Link>
+          <Link className="btn btn-lg" href="/try">Run it on your computer</Link>
+        </div>
+        {tiles.length > 0 && (
+          <dl className="rise mx-auto mt-14 flex max-w-2xl flex-wrap justify-center gap-x-14 gap-y-5" style={{ ["--i" as string]: 4 }}>
+            {tiles.map(([n, label]) => (
+              <div key={String(label)}>
+                <dd className="num text-3xl font-semibold">{Number(n).toLocaleString("en-US")}</dd>
+                <dt className="text-sm faint">{label}</dt>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+
+      {ideas.length > 0 && (
+        <section className="space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="space-y-2">
+              <div className="eyebrow">Real output</div>
+              <h2 className="h2">See how deep it goes</h2>
+              <p className="max-w-xl muted">Open any pitch to read the thesis, the consensus bridge, the model, the red team, and each claim next to the quote that supports it.</p>
+            </div>
+            <Link className="btn" href="/ideas">All ideas</Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {ideas.map((i, n) => <IdeaCard key={i.id} idea={i} index={n} />)}
+          </div>
+        </section>
+      )}
+
+      <section className="space-y-6">
+        <div className="space-y-2">
+          <div className="eyebrow">How it works</div>
+          <h2 className="h2">Propose, test, keep only what improves</h2>
+          <p className="max-w-2xl muted">
+            Andrej Karpathy&apos;s <i>autoresearch</i> pattern lets an agent change something, scores the change with a fixed
+            test, and keeps it only if the score goes up. Here the thing being changed is an investment thesis. The agent
+            can rewrite the pitch. It cannot rewrite the tests.
+          </p>
+        </div>
+        <LoopDiagram />
+        <Link className="btn" href="/how-it-works">The full method, and its limits</Link>
+      </section>
+
+      <section className="space-y-6">
+        <div className="space-y-2">
+          <div className="eyebrow">Who it is for</div>
+          <h2 className="h2">Anyone who has to defend an idea</h2>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {AUDIENCE.map(([who, text]) => (
+            <div key={who} className="panel p-6">
+              <div className="h3">{who}</div>
+              <p className="mt-2 muted">{text}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-      <section>
-        <h2 className="mb-2 text-base font-semibold">Published ideas</h2>
-        {!ideas?.length ? (
-          <p className="muted">Nothing published yet.</p>
-        ) : (
-          <div className="panel overflow-x-auto">
-            <table className="tbl">
-              <thead><tr>
-                <th>Ticker</th><th>Side</th><th>Thesis</th><th className="r">Price → target</th>
-                <th className="r">Prob-wtd (net)</th><th className="r">Reward/risk</th><th className="r">Since pitch</th>
-                <th className="r">Red team</th><th className="r">Fact-check</th>
-              </tr></thead>
-              <tbody>
-                {(ideas as Row[]).map((i) => {
-                  const r = latest.get(i.id);
-                  return (
-                    <tr key={i.id}>
-                      <td className="num font-semibold"><Link href={`/ideas/${i.id}`}>{i.ticker}</Link></td>
-                      <td><span className={`chip chip-${i.direction}`}>{i.direction}</span></td>
-                      <td><Link href={`/ideas/${i.id}`} style={{ color: "var(--ink)" }}>{i.title}</Link>
-                        <div className="text-xs muted">{i.company} · as of {i.as_of}</div></td>
-                      <td className="r num">{usd(i.price)} → {usd(i.target_price)}</td>
-                      <td className="r num">{pct(i.returns?.pw_net)}</td>
-                      <td className="r num">{i.returns?.reward_risk?.toFixed(2) ?? "–"}</td>
-                      <td className={`r num ${r == null ? "" : r >= 0 ? "up" : "down"}`}>{pct(r, 1)}</td>
-                      <td className="r num">{i.red_team?.severity ?? "–"}/10</td>
-                      <td className="r num">{i.verify ? `${i.verify.n_supported}/${i.verify.n_claims}` : "–"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="panel p-7">
+          <div className="eyebrow">Built by</div>
+          <h2 className="h2 mt-2">{AUTHOR}</h2>
+          <p className="mt-3 muted">{AUTHOR_BLURB}</p>
+          <p className="mt-3 muted">
+            I built autopitch because a good pitch is mostly verification and argument, and both can be made systematic.
+            I keep developing it, and I publish what it gets wrong alongside what it gets right.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <a className="btn" href={REPO_URL} target="_blank" rel="noreferrer noopener">Read the code</a>
+            {LINKEDIN_URL && <a className="btn" href={LINKEDIN_URL} target="_blank" rel="noreferrer noopener">LinkedIn</a>}
           </div>
-        )}
-        <p className="mt-2 text-xs muted">
-          "Since pitch" is the direction-adjusted price move since the pitch date. Red team severity is how damaging the
-          strongest attack was (higher is worse). Fact-check counts claims fully supported by their cited source.
+        </div>
+        <div className="panel p-7">
+          <div className="eyebrow">Continuously in development</div>
+          <h2 className="h2 mt-2">What changed, what is next</h2>
+          <ul className="mt-4 space-y-3">
+            {ROADMAP.map(([tag, text]) => (
+              <li key={text} className="flex gap-3">
+                <span className={`chip mt-0.5 h-fit ${tag === "Shipped" ? "chip-long" : "chip-accent"}`}>{tag}</span>
+                <span className="text-sm muted">{text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="hero panel overflow-hidden px-6 py-12 text-center">
+        <h2 className="h2">Point it at a ticker you know</h2>
+        <p className="mx-auto mt-3 max-w-xl muted">
+          Sign in, connect your computer, and it runs on your own Claude login. The screen is free and uses no AI.
         </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link className="btn btn-primary btn-lg" href="/try">Get started</Link>
+          <Link className="btn btn-lg" href="/ideas">Browse first</Link>
+        </div>
       </section>
     </div>
   );

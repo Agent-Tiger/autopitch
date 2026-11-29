@@ -402,7 +402,8 @@ USE_FUNNEL = True             # new tickers come from funnel.py's tournament que
 AUTOPITCH_PROFILE = os.environ.get("AUTOPITCH_PROFILE", "quick")   # research.py profile for every experiment
 # Subscription (cli backend) usage guard. Both are PAUSE levels, not stop
 # levels: at or above them every call waits for the window to reset, then the
-# run continues on its own (harness/usage.py). Percent of the plan window.
-FIVE_HOUR_STOP_AT = float(os.environ.get("AUTOPITCH_FIVE_HOUR_STOP_AT", "95"))
-WEEKLY_STOP_AT = float(os.environ.get("AUTOPITCH_WEEKLY_STOP_AT", "90"))
+# run continues on its own (harness/usage.py). The environment variables are
+# percents of the plan window; the CLI reports utilization as a 0-1 fraction.
+FIVE_HOUR_STOP_AT = float(os.environ.get("AUTOPITCH_FIVE_HOUR_STOP_AT", "95")) / 100
+WEEKLY_STOP_AT = float(os.environ.get("AUTOPITCH_WEEKLY_STOP_AT", "90")) / 100
 AVOID_OVERAGE = True   # pause while the account is on paid extra usage (real money)

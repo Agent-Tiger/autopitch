@@ -2,17 +2,25 @@
 
 ## Who can run what
 
-**Current deployment: no cloud worker.** Only the owner can start runs. The visitor and cloud-worker rows below apply only if a cloud worker is deployed and `NEXT_PUBLIC_CLOUD_WORKER=1` is set.
-
 | Actor | Can | Cannot |
 |---|---|---|
 | Anonymous visitor | Read published ideas and their outcome history | Start runs, see private ideas or any run |
-| Signed-in user | Start free screens; start AI runs with their own API key; read their own runs and ideas; publish or unpublish their own ideas; cancel their own runs | Use the owner's Claude subscription; read other users' runs or private ideas; change anything else |
-| Owner (`profiles.is_owner = true`) | Everything above, plus queue jobs for the local worker on their own computer | |
+| Signed-in user | Queue runs that execute on their own computer; read their own runs and ideas; publish or unpublish their own ideas; cancel their own runs | Use the owner's Claude login; read other users' runs or private ideas; mark an idea as showcase; make themselves owner |
+| Personal worker (`autopitch connect`) | Claim and report on its own user's jobs through `/api/worker/*` | Touch the database directly; see other users' jobs; publish an idea |
+| Owner (`profiles.is_owner = true`) | Everything a user can, queue jobs for their local worker, and hide any idea | |
 | Local worker | Claim jobs whose creator is an owner (enforced in `claim_job()` in SQL) | Receive anyone else's job |
-| Cloud worker | Claim cloud jobs; decrypt that job's API key | Read keys after the job ends (they are deleted) |
+| Cloud worker (not deployed) | Claim cloud jobs; decrypt that job's API key | Read keys after the job ends |
 
-The owner flag is set by hand in the database (`update profiles set is_owner = true where id = '...'`). Nothing in the app can set it.
+## Personal worker tokens
+
+- 32 random bytes, shown once. Only the SHA-256 hash is stored, in a table with no client access.
+- At most 5 active per user; revocable on the Connect page.
+- The worker sends it only to the site, over HTTPS, without following redirects. It is saved in `~/.autopitch/connect.json` on the user's machine and removed from the environment of research processes.
+- The server accepts writes only for that user's own running jobs, whitelists idea columns, forces new ideas to private and "community", and caps log lines, ideas and request sizes.
+- The user's machine trusts the site to choose among validated job parameters only (ticker, profile, mandate, filters). A job cannot carry a command, a path or an API key.
+- Published community ideas are visitor-supplied content. The site renders them as text and Markdown without images, links only `http(s)` URLs, and the owner can hide any of them.
+
+The owner flag is set by hand in the database. Nothing in the app can set it.
 
 ## Visitor API keys
 

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { currentUser, supabaseAdmin, supabaseServer } from "./supabase";
 import { encryptSecret } from "./crypto";
-import { CLOUD_WORKER, OWNER_ONLY, LIMITS, MANDATES, PROFILES, SECTORS, TICKER_RE, type MandateKey, type ProfileKey } from "./options";
+import { newToken, hashToken } from "./worker-api";
+import { CLOUD_WORKER, LIMITS, MANDATES, PROFILES, SECTORS, TICKER_RE, type MandateKey, type ProfileKey } from "./options";
 
 type Result = { error?: string };
 
@@ -35,19 +36,17 @@ async function underDailyLimit(userId: string, kind: "research" | "screen" | "ra
   return (count ?? 0) < cap;
 }
 
-/** Decide where a job runs and with what credentials. Strangers never get the owner's local worker. */
+/** Decide where a job runs and with what credentials.
+ * The owner's jobs go to the owner's local worker. Everyone else's go to their own
+ * computer (`autopitch connect`), or, only if a cloud worker is deployed, to the cloud
+ * with their own API key. Strangers never reach the owner's Claude login. */
 async function placement(isOwner: boolean, form: FormData, needsModel: boolean) {
-  if (!CLOUD_WORKER) {
-    // No cloud worker is deployed: only the owner can start runs, and they run on the owner's computer.
-    if (!isOwner) return { error: OWNER_ONLY };
-    return { runner: "local" as const, backend: needsModel ? ("cli" as const) : ("none" as const), key: null };
+  const subscription = needsModel ? ("cli" as const) : ("none" as const);
+  const runner = String(form.get("runner") || (isOwner ? "local" : "personal"));
+  if (!CLOUD_WORKER || runner !== "cloud") {
+    return { runner: isOwner ? ("local" as const) : ("personal" as const), backend: subscription, key: null };
   }
-  const runner = String(form.get("runner") || (isOwner ? "local" : "cloud"));
   if (!needsModel) return { runner: "cloud" as const, backend: "none" as const, key: null };
-  if (runner === "local") {
-    if (!isOwner) return { error: "Only the site owner's computer runs jobs on a Claude subscription. Use your own API key." };
-    return { runner: "local" as const, backend: "cli" as const, key: null };
-  }
   const key = String(form.get("api_key") || "").trim();
   if (!key) return { error: "An Anthropic API key is needed to run AI research in the cloud." };
   const bad = await checkKey(key);
@@ -136,8 +135,13 @@ export async function createScreenRun(_: Result, form: FormData): Promise<Result
 }
 
 export async function cancelRun(runId: string) {
+  const user = await currentUser();
+  if (!user) return;
   const sb = await supabaseServer();
   await sb.from("runs").update({ cancel_requested: true }).eq("id", runId);
+  // A job nobody has picked up can close now instead of waiting for a worker.
+  await supabaseAdmin().from("runs").update({ status: "cancelled", finished_at: new Date().toISOString() })
+    .eq("id", runId).eq("user_id", user.id).eq("status", "queued");
   revalidatePath(`/runs/${runId}`);
 }
 
@@ -146,6 +150,40 @@ export async function setPublished(ideaId: string, published: boolean) {
   await sb.from("ideas").update({ published }).eq("id", ideaId);
   revalidatePath(`/ideas/${ideaId}`);
   revalidatePath("/");
+}
+
+/** Moderation: only the site owner can take someone else's idea off the public pages. */
+export async function setHidden(ideaId: string, hidden: boolean) {
+  const user = await currentUser();
+  if (!user?.profile.is_owner) return;
+  await supabaseAdmin().from("ideas").update({ hidden_by_owner: hidden }).eq("id", ideaId);
+  revalidatePath(`/ideas/${ideaId}`);
+  revalidatePath("/");
+}
+
+const MAX_TOKENS = 5;
+
+/** The token is returned once and only its hash is stored. */
+export async function createWorkerToken(_: { token?: string; error?: string }, form: FormData): Promise<{ token?: string; error?: string }> {
+  const user = await currentUser();
+  if (!user) return { error: "Sign in first." };
+  const admin = supabaseAdmin();
+  const { count } = await admin.from("worker_tokens").select("id", { count: "exact", head: true })
+    .eq("user_id", user.id).eq("revoked", false);
+  if ((count ?? 0) >= MAX_TOKENS) return { error: `You have ${MAX_TOKENS} active tokens. Revoke one first.` };
+  const token = newToken();
+  const label = String(form.get("label") || "").trim().slice(0, 60) || "my computer";
+  const { error } = await admin.from("worker_tokens").insert({ user_id: user.id, token_hash: hashToken(token), label });
+  if (error) return { error: "Could not create a token. Try again." };
+  revalidatePath("/connect");
+  return { token };
+}
+
+export async function revokeWorkerToken(id: string) {
+  const user = await currentUser();
+  if (!user) return;
+  await supabaseAdmin().from("worker_tokens").update({ revoked: true }).eq("id", id).eq("user_id", user.id);
+  revalidatePath("/connect");
 }
 
 export async function signOut() {

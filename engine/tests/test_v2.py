@@ -305,6 +305,18 @@ def test_usage_gate_decisions():
     config.AVOID_OVERAGE = _old_avoid
 
 
+def test_usage_thresholds_match_cli_fractions():
+    from harness import usage as U
+    now = 1_800_000_000.0
+    rep = lambda five, wk: {"unifiedWindows": {  # noqa: E731
+        "five_hour": {"utilization": five, "resetsAt": now + 3600},
+        "seven_day": {"utilization": wk, "resetsAt": now + 86400}}}
+    assert 0 < config.FIVE_HOUR_STOP_AT <= 1 and 0 < config.WEEKLY_STOP_AT <= 1
+    assert "5-hour" in U.decide(rep(0.97, 0.5), "f1", now)[1]
+    assert "7-day" in U.decide(rep(0.5, 0.92), "f2", now)[1]
+    assert U.decide(rep(0.5, 0.5), "f3", now)[0] == 0
+
+
 def test_agents_get_only_builtin_tools_we_allow():
     src = (ROOT / "harness" / "cli_backend.py").read_text(encoding="utf-8")
     assert '"--tools", ",".join(BUILTIN_TOOLS) if web_search_uses else ""' in src

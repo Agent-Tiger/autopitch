@@ -26,6 +26,31 @@ def _t(p: Path, limit: int = 400_000) -> str | None:
         return None
 
 
+def _fact_check(branch: Path, summary: dict | None, pitch: dict) -> list[dict] | None:
+    """Every claim of the accepted iteration next to the verifier's verdict."""
+    it = (summary or {}).get("iteration")
+    if not isinstance(it, int):
+        return None
+    report = _j(branch / "eval" / f"verify_{it:03d}.json")
+    if not report:
+        return None
+    try:
+        from harness.schema import all_claims
+        claims = all_claims(pitch)
+    except Exception:  # noqa: BLE001
+        return None
+    out = []
+    for v in report.get("verdicts") or []:
+        i = v.get("index")
+        if not isinstance(i, int) or not 0 <= i < len(claims):
+            continue
+        c = claims[i]
+        out.append({"statement": c.get("statement"), "kind": c.get("kind"), "source_ids": c.get("source_ids"),
+                    "quote": v.get("best_quote") or c.get("quote"), "verdict": v.get("verdict"),
+                    "reason": v.get("reason")})
+    return out or None
+
+
 def collect(run_dir: Path | None = None) -> dict:
     run = Path(run_dir or config.RUN_DIR)
     ideas = []
@@ -45,7 +70,16 @@ def collect(run_dir: Path | None = None) -> dict:
             pass
         sources = [{"id": sid, **{k: (manifest.get(sid) or {}).get(k) for k in ("url", "title", "kind", "fetched_at")}}
                    for sid in sorted(cited)]
+        kinds: dict[str, int] = {}
+        for entry in manifest.values():
+            k = str((entry or {}).get("kind") or "other")
+            kinds[k] = kinds.get(k, 0) + 1
+        stats = {"sources_read": len(manifest) or None, "source_kinds": kinds, "sources_cited": len(sources),
+                 "research_notes": len(list((ws / "notes").glob("*.md"))),
+                 "branches": len(list((ws / "branches").glob("*")))}
         ideas.append({
+            "stats": stats, "deck_outline_md": _t(best / "deck_outline.md", 60_000),
+            "fact_check": _fact_check(best.parent, summary, pitch),
             "id": f"{ticker}-b{best.parent.name}", "ticker": ticker, "branch": int(best.parent.name),
             "summary": summary, "pitch": pitch, "memo_md": _t(best / "memo_full.md") or _t(best / "memo.md"),
             "model_csv": _t(best / "model.csv"), "attack": _j(best / "attack.json"),

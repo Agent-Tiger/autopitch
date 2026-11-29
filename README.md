@@ -14,13 +14,25 @@ It is research input, not investment advice. See [docs/methodology.md](docs/meth
 | Path | What |
 |---|---|
 | `engine/` | The Python research engine and its `autopitch` command line |
-| `worker/` | Job worker: claims runs from the database, runs the engine, uploads results |
+| `worker/` | The site owner's job worker (visitors use `autopitch connect`) |
+| `scripts/` | Import of archived pitches into the site |
 | `web/` | Next.js website (Vercel) |
 | `supabase/migrations/` | Database schema, row-level security, job queue |
 | `docker/`, `fly.toml` | Cloud worker image (Fly.io) |
 | `docs/` | Methodology, deployment, security |
 
-## Quick start (command line, your own machine)
+## Run it yourself, from the website
+
+Browse at https://autopitch-one.vercel.app. To run your own research on your own computer and your own Claude plan:
+
+```bash
+pipx install "git+https://github.com/Agent-Tiger/autopitch#subdirectory=engine"
+autopitch connect --token <from the Connect page> --contact you@example.com
+```
+
+Then queue a screen (free) or a research run on the site. Needs Python 3.11+, git, and for AI runs [Claude Code](https://claude.com/claude-code) signed in to your plan.
+
+## Quick start (command line only, no account)
 
 Needs Python 3.11+ and either the [Claude Code](https://claude.com/claude-code) CLI signed in to your Claude plan (`--backend cli`, the default) or an Anthropic API key (`--backend api`).
 
@@ -44,6 +56,6 @@ Tests (offline, no model calls): `cd engine && pytest`.
 
 ## The website
 
-Anyone can read published ideas. **Only the owner starts runs**, and they run on the owner's computer: start the local worker (`python worker/worker.py --runner local`) and queue jobs from the site. The database hands that worker only the owner's jobs. The worker also marks published ideas to market.
+Anyone can read published ideas. A signed-in user's runs execute on that user's own computer; the site only queues them and shows progress. The owner's computer never runs a visitor's job (enforced in the database). Security model: [docs/security.md](docs/security.md). Deployment: [docs/deploy.md](docs/deploy.md).
 
-A cloud worker (so visitors can run screens, or research with their own API key) is optional and **not deployed**. See [docs/deploy.md](docs/deploy.md). Security model: [docs/security.md](docs/security.md).
+Everything this produces is AI-generated research input. It is not investment advice.

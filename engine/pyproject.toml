@@ -26,7 +26,7 @@ autopitch = "cli:main"
 package-dir = {"" = "src"}
 packages = ["harness"]
 py-modules = ["cli", "config", "mandate", "research", "deepdive", "screen", "funnel", "rank", "evaluate",
-              "prepare", "ingest_docs", "reprice", "export"]
+              "prepare", "ingest_docs", "reprice", "export", "worker_core", "connect"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

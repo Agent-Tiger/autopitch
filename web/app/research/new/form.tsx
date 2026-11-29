@@ -12,16 +12,16 @@ export default function ResearchForm({ isOwner, defaultTicker = "" }: { isOwner:
     <form action={action} className="panel space-y-4 p-5">
       <div>
         <label className="label" htmlFor="ticker">Ticker</label>
-        <input id="ticker" name="ticker" className="input num uppercase" placeholder="CROX" defaultValue={defaultTicker} required maxLength={10} autoComplete="off" />
+        <input id="ticker" name="ticker" className="input num uppercase" placeholder="CROX" autoFocus defaultValue={defaultTicker} required maxLength={10} autoComplete="off" />
       </div>
       <div>
         <span className="label">Depth</span>
         <div className="space-y-2">
           {(Object.keys(PROFILES) as ProfileKey[]).map((k) => (
-            <label key={k} className="flex cursor-pointer gap-2">
+            <label key={k} className="choice">
               <input type="radio" name="profile" value={k} checked={profile === k} onChange={() => setProfile(k)} />
               <span><span className="font-semibold">{PROFILES[k].label}</span>{" "}
-                <span className="muted">· about ${PROFILES[k].estUsd} of API usage</span>
+                <span className="muted">· roughly ${PROFILES[k].estUsd} of usage at API prices</span>
                 <span className="block text-xs muted">{PROFILES[k].desc}</span></span>
             </label>
           ))}
@@ -34,8 +34,9 @@ export default function ResearchForm({ isOwner, defaultTicker = "" }: { isOwner:
         </select>
       </div>
       <RunnerFields isOwner={isOwner} defaultBudget={PROFILES[profile].defaultBudget} />
+      <p className="text-xs faint">On a Claude subscription a run counts against your plan limits. A quick pitch can use most of a Pro plan&apos;s 5-hour window; the engine pauses at the limit and resumes by itself.</p>
       {state?.error && <p className="down">{state.error}</p>}
-      <button className="btn btn-primary" disabled={pending}>{pending ? "Queuing…" : "Start research"}</button>
+      <button className="btn btn-primary btn-lg" disabled={pending}>{pending ? "Queuing…" : "Start research"}</button>
     </form>
   );
 }

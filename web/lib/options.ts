@@ -22,6 +22,5 @@ export const LIMITS = { researchPerDay: 5, screenPerDay: 6, rankPerDay: 2, maxSc
 
 // Set NEXT_PUBLIC_CLOUD_WORKER=1 only after a cloud worker is deployed (docs/deploy.md).
 export const CLOUD_WORKER = process.env.NEXT_PUBLIC_CLOUD_WORKER === "1";
-export const OWNER_ONLY = "Starting runs is limited to the site owner for now. Published research is open to everyone.";
 
 export const TICKER_RE = /^[A-Z][A-Z0-9.\-]{0,9}$/;

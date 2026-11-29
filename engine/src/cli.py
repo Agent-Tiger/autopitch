@@ -8,6 +8,7 @@
   autopitch reprice --run-dir ~/.autopitch/runs/20261128-research-NVDA
   autopitch export --run-dir ... out.json
   autopitch doctor [--live]
+  autopitch connect --token apw_...          # run your website jobs on this computer
 
 Global options (before the command): --home, --run-dir, --mandate, --backend.
 Every run gets its own folder under $AUTOPITCH_HOME/runs/ unless --run-dir is
@@ -166,6 +167,13 @@ def cmd_doctor(a) -> int:
     return subprocess.run(cmd, cwd=SRC, env=env).returncode
 
 
+def cmd_connect(a) -> int:
+    if a.home:
+        os.environ["AUTOPITCH_HOME"] = str(Path(a.home).expanduser().resolve())
+    import connect
+    return connect.run(a.token, a.site, a.contact, a.stay, a.once)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="autopitch", description="Equity research engine: screen, research, rank.")
     ap.add_argument("--home", help="state folder (default ~/.autopitch or $AUTOPITCH_HOME)")
@@ -214,6 +222,14 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("doctor", help="check the environment")
     d.add_argument("--live", action="store_true", help="also make one tiny model call")
     d.set_defaults(fn=cmd_doctor)
+
+    c = sub.add_parser("connect", help="run the jobs you queue on the website, here, on your own Claude login")
+    c.add_argument("--token", help="personal worker token from the website (saved after the first use)")
+    c.add_argument("--site", help="website address (default https://autopitch-one.vercel.app)")
+    c.add_argument("--contact", help="your email or website, sent to data sources such as SEC EDGAR")
+    c.add_argument("--stay", action="store_true", help="keep running instead of stopping after an idle hour")
+    c.add_argument("--once", action="store_true", help="run at most one queued job, then exit")
+    c.set_defaults(fn=cmd_connect)
 
     a = ap.parse_args(argv)
     sys.path.insert(0, str(SRC))

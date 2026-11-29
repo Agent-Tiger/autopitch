@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 \
 RUN useradd --create-home --uid 10001 worker && mkdir -p /data/autopitch && chown -R worker /data
 
 WORKDIR /app
-COPY engine/pyproject.toml engine/pyproject.toml
+COPY engine/pyproject.toml engine/setup.py engine/
 COPY engine/src engine/src
 COPY worker/requirements.txt worker/requirements.txt
 RUN pip install --no-cache-dir -e "./engine[api]" -r worker/requirements.txt
