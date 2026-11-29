@@ -11,7 +11,7 @@
 ## How it works now
 - Browsing is public. Visitors sign in, create a token on `/connect`, and run `autopitch connect` on their own computer with their own Claude login. See `docs/security.md`.
 - The owner's jobs still go to the owner's local worker (`~/.autopitch/worker.cmd`, start through Explorer). It also marks published ideas to market; nothing else does.
-- Showcase: VSH, AAON, KRMN, RBA, MIR, imported from the old program by `scripts/import_showcase.py`.
+- Showcase: VSH, AAON, KRMN, RBA, MIR, imported from the old program by `scripts/import_showcase.py --archive ../_archive/autopitch-v2` (the old folders were archived 11-28).
 
 ## Site design (11-28, third session)
 The site is framed as a research project, not a product, in the style of the owner's site hamzau.xyz (dark, orange accent, Space Mono with Inter, `~/` tabs, dot art). The home page is the write-up (overview, method, results, who it helps, limits, run it, author). `/try` is the single run page (sign in, install, connect, start); `/connect` and `/how-it-works` redirect. Contact links live in `web/lib/site.ts`. Keep the copy plain: no startup or sales language.
