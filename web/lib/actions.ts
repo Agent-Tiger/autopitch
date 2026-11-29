@@ -175,7 +175,7 @@ export async function createWorkerToken(_: { token?: string; error?: string }, f
   const label = String(form.get("label") || "").trim().slice(0, 60) || "my computer";
   const { error } = await admin.from("worker_tokens").insert({ user_id: user.id, token_hash: hashToken(token), label });
   if (error) return { error: "Could not create a token. Try again." };
-  revalidatePath("/connect");
+  revalidatePath("/try");
   return { token };
 }
 
@@ -183,7 +183,7 @@ export async function revokeWorkerToken(id: string) {
   const user = await currentUser();
   if (!user) return;
   await supabaseAdmin().from("worker_tokens").update({ revoked: true }).eq("id", id).eq("user_id", user.id);
-  revalidatePath("/connect");
+  revalidatePath("/try");
 }
 
 export async function signOut() {

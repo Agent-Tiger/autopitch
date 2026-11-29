@@ -9,6 +9,6 @@ export default async function WorkerBanner({ userId, isOwner }: { userId: string
     <p className="panel p-4 text-sm"><span className="up">●</span> Your computer is connected. Queued jobs start within a minute.</p>
   ) : (
     <p className="panel p-4 text-sm"><span className="warn">●</span> Your computer is not connected, so a job will wait in the queue.{" "}
-      <Link href="/connect">Connect it</Link> (about two minutes). AI runs use your own Claude plan.</p>
+      <Link href="/try" className="link">Connect it</Link> (about two minutes). AI runs use your own Claude plan.</p>
   );
 }

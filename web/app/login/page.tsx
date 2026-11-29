@@ -17,7 +17,7 @@ export default function Login() {
   }, []);
 
   const redirectTo = () => {
-    const next = new URLSearchParams(window.location.search).get("next") || "/connect";
+    const next = new URLSearchParams(window.location.search).get("next") || "/try";
     return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
   };
 
@@ -36,7 +36,7 @@ export default function Login() {
   }
 
   return (
-    <div className="mx-auto max-w-sm space-y-5 py-10 text-center">
+    <div className="mx-auto max-w-sm space-y-5 px-6 py-20 text-center">
       <h1 className="h2">Sign in to run your own</h1>
       <p className="muted">Reading the research needs no account. An account lets you queue runs that execute on your computer.</p>
       {github === false ? (

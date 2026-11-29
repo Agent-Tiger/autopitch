@@ -10,8 +10,8 @@ export function PageHead({ eyebrow, title, children }: { eyebrow?: string; title
   return (
     <div className="space-y-3">
       {eyebrow && <div className="eyebrow">{eyebrow}</div>}
-      <h1 className="h1">{title}</h1>
-      {children && <div className="max-w-2xl muted">{children}</div>}
+      <h1 className="h1">{title}<span className="acc">.</span></h1>
+      {children && <div className="prose max-w-2xl">{children}</div>}
     </div>
   );
 }

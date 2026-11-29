@@ -20,8 +20,8 @@ export default async function Ideas({ searchParams }: { searchParams: Promise<Pa
   const params = await searchParams;
   const ideas = await listIdeas({ side: params.side, collection: params.from });
   return (
-    <div className="space-y-8">
-      <PageHead eyebrow="Research" title="Published ideas">
+    <div className="page space-y-7">
+      <PageHead eyebrow="~/pitches" title="published pitches">
         Each card opens the full trail: thesis, consensus bridge, scenarios, model, red team, claim-by-claim fact-check
         and sources. <b>Showcase</b> pitches were chosen by the author. <b>Community</b> pitches were published by visitors
         from their own runs and are not reviewed.
@@ -44,7 +44,7 @@ export default async function Ideas({ searchParams }: { searchParams: Promise<Pa
         </div>
       ) : (
         <div className="panel p-8 text-center muted">
-          Nothing here yet. <Link href="/try">Run your own</Link>, or <Link href="/ideas">clear the filters</Link>.
+          Nothing here yet. <Link className="link" href="/try">Run your own</Link>, or <Link className="link" href="/ideas">clear the filters</Link>.
         </div>
       )}
       <p className="text-xs faint">

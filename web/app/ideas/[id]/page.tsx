@@ -108,8 +108,8 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
   ];
 
   return (
-    <div className="space-y-6">
-      <Link href="/ideas" className="text-sm faint">← All ideas</Link>
+    <div className="page space-y-6">
+      <Link href="/ideas" className="text-sm faint">← all pitches</Link>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="num text-2xl font-bold">{idea.ticker}</span>
@@ -136,7 +136,7 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
         <p className="text-xs faint">{idea.company} · priced at {usd(price)} on {idea.as_of} · AI-generated, not investment advice</p>
       </div>
 
-      {note && <div className="panel p-4 text-sm" style={{ borderColor: "color-mix(in srgb, var(--warn) 45%, transparent)" }}><span className="warn font-semibold">Read this first. </span><span className="muted">{note}</span></div>}
+      {note && <div className="panel sans p-4 text-sm" style={{ borderColor: "color-mix(in srgb, var(--warn) 45%, transparent)" }}><span className="warn font-semibold">Read this first. </span><span className="muted">{note}</span></div>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Target price" value={usd(N(idea.target_price))} sub={`base case ${pct(N(r.base_return))}`} />

@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { currentUser } from "@/lib/supabase";
 import WorkerBanner from "@/components/worker-banner";
+import JobSwitch from "@/components/job-switch";
 import ScreenForm from "./form";
 
 export default async function NewScreen() {
   const user = await currentUser();
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="page col space-y-5">
+      <JobSwitch current="screen" />
       <h1 className="h2">Screen and rank a universe</h1>
       <p className="muted">
         <b>Screen</b> is free and uses no AI: for every name it scores how live and under-resolved the debate is
@@ -21,7 +23,7 @@ export default async function NewScreen() {
           <ScreenForm isOwner={Boolean(user.profile.is_owner)} />
         </>
       ) : (
-        <p className="panel p-4"><Link href="/login?next=/screen/new">Sign in with GitHub</Link> to start a run.</p>
+        <p className="panel p-4"><Link className="link" href="/login?next=/screen/new">Sign in with GitHub</Link> to start a run.</p>
       )}
     </div>
   );

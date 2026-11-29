@@ -13,12 +13,15 @@
 - The owner's jobs still go to the owner's local worker (`~/.autopitch/worker.cmd`, start through Explorer). It also marks published ideas to market; nothing else does.
 - Showcase: VSH, AAON, KRMN, RBA, MIR, imported from the old program by `scripts/import_showcase.py`.
 
+## Site design (11-28, third session)
+The site is framed as a research project, not a product, in the style of the owner's site hamzau.xyz (dark, orange accent, Space Mono with Inter, `~/` tabs, dot art). The home page is the write-up (overview, method, results, who it helps, limits, run it, author). `/try` is the single run page (sign in, install, connect, start); `/connect` and `/how-it-works` redirect. Contact links live in `web/lib/site.ts`. Keep the copy plain: no startup or sales language.
+
 ## Open items for the owner
 1. GitHub sign-in on, Email provider off (done and verified 11-28).
 2. Repo is public (done). Visitor install from the public repo verified.
 3. License added (done).
 4. Source links imported with `--with-sources` (done 11-28: 389 sources read, links checked for private items). Rerun the same command if the showcase is re-imported.
-5. **LinkedIn link:** set `LINKEDIN_URL` in `web/lib/site.ts`.
+5. Contact links added (done).
 6. **Vercel Git deploys fail** on each push (E-OPS-8): set the project's Root Directory to `web`, or disconnect Git. Deploys from the command line work.
 7. Set Vercel variables from a file without a byte-order mark, never a PowerShell pipe (E-OPS-7).
 

@@ -1,6 +1,6 @@
 # Methodology
 
-The website's `/how-it-works` page is the reader-facing version. This file adds the engineering detail.
+The website's home page (`/#method` and `/#limits`) is the reader-facing version. This file adds the engineering detail.
 
 ## Pipeline
 
