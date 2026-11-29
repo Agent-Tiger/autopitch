@@ -13,9 +13,11 @@ export default function Login() {
   return (
     <div className="mx-auto max-w-sm space-y-4">
       <h1 className="text-xl font-bold">Sign in</h1>
-      <button className="btn w-full justify-center" onClick={() => sb.auth.signInWithOAuth({ provider: "github", options: { redirectTo } })}>
-        Continue with GitHub
-      </button>
+      {process.env.NEXT_PUBLIC_GITHUB_AUTH === "1" && (
+        <button className="btn w-full justify-center" onClick={() => sb.auth.signInWithOAuth({ provider: "github", options: { redirectTo } })}>
+          Continue with GitHub
+        </button>
+      )}
       <form className="panel space-y-3 p-4" onSubmit={async (e) => {
         e.preventDefault();
         const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo } });

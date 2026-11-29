@@ -1,0 +1,5 @@
+project_id = "autopitch"
+
+[auth]
+site_url = "https://autopitch-one.vercel.app"
+additional_redirect_urls = ["https://autopitch-one.vercel.app/auth/callback", "http://localhost:3000/auth/callback"]
