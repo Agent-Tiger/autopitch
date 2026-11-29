@@ -14,10 +14,10 @@
 - Showcase: VSH, AAON, KRMN, RBA, MIR, imported from the old program by `scripts/import_showcase.py`.
 
 ## Open items for the owner
-1. **GitHub sign-in:** done 11-28; the owner account signs in with GitHub. Turn the Supabase Email provider off if still on.
+1. GitHub sign-in on, Email provider off (done and verified 11-28).
 2. Repo is public (done). Visitor install from the public repo verified.
 3. License added (done).
-4. **Source links on showcase ideas (optional):** `python scripts/import_showcase.py --archive ../5-autopitch-v2 --publish --with-sources`. It reads the archive's `sources/manifest.json` files, which a Claude Code permission rule blocks Claude from reading, so the owner runs it. Without it, sources show as fingerprints and "sources read" is blank.
+4. Source links imported with `--with-sources` (done 11-28: 389 sources read, links checked for private items). Rerun the same command if the showcase is re-imported.
 5. **LinkedIn link:** set `LINKEDIN_URL` in `web/lib/site.ts`.
 6. **Vercel Git deploys fail** on each push (E-OPS-8): set the project's Root Directory to `web`, or disconnect Git. Deploys from the command line work.
 7. Set Vercel variables from a file without a byte-order mark, never a PowerShell pipe (E-OPS-7).
