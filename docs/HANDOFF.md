@@ -19,6 +19,8 @@
 3. **License:** none chosen.
 4. **Source links on showcase ideas (optional):** `python scripts/import_showcase.py --archive ../5-autopitch-v2 --publish --with-sources`. It reads the archive's `sources/manifest.json` files, which a Claude Code permission rule blocks Claude from reading, so the owner runs it. Without it, sources show as fingerprints and "sources read" is blank.
 5. **LinkedIn link:** set `LINKEDIN_URL` in `web/lib/site.ts`.
+6. **Vercel Git deploys fail** on each push (E-OPS-8): set the project's Root Directory to `web`, or disconnect Git. Deploys from the command line work.
+7. Set Vercel variables from a file without a byte-order mark, never a PowerShell pipe (E-OPS-7).
 
 ## Not verified
 - A live **research** run through either worker (no model calls were made in this session). Tested end to end with free screens and with hand-posted ideas.

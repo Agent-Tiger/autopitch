@@ -23,7 +23,10 @@ async function authenticate(db: Admin, header: string | null): Promise<string> {
   if (!token.startsWith(TOKEN_PREFIX) || token.length > 100) throw new ApiError(401, "invalid token");
   const { data, error } = await db.from("worker_tokens").update({ last_seen_at: new Date().toISOString() })
     .eq("token_hash", hashToken(token)).eq("revoked", false).select("user_id").maybeSingle();
-  if (error) throw new ApiError(500, "could not check the token");
+  if (error) {
+    console.error("worker token lookup failed", error.message);
+    throw new ApiError(500, "could not check the token");
+  }
   if (!data) throw new ApiError(401, "invalid or revoked token");
   return data.user_id as string;
 }
