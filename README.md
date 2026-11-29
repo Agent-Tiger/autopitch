@@ -59,3 +59,7 @@ Tests (offline, no model calls): `cd engine && pytest`.
 Anyone can read published ideas. A signed-in user's runs execute on that user's own computer; the site only queues them and shows progress. The owner's computer never runs a visitor's job (enforced in the database). Security model: [docs/security.md](docs/security.md). Deployment: [docs/deploy.md](docs/deploy.md).
 
 Everything this produces is AI-generated research input. It is not investment advice.
+
+## License
+
+Source available, all rights reserved. You may read it and run it for personal, non-commercial use. See [LICENSE](LICENSE).
